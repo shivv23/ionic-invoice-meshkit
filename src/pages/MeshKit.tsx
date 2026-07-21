@@ -59,7 +59,7 @@ const MeshKitPage: React.FC = () => {
 
   // Retrieve JSON
   const [retrieveCid, setRetrieveCid] = useState("");
-  const [retrievedJson, setRetrievedJson] = useState<any>(null);
+  const [retrievedJson, setRetrievedJson] = useState<Record<string, unknown> | null>(null);
   const [retrieveLoading, setRetrieveLoading] = useState(false);
 
   // Upload File
@@ -80,7 +80,7 @@ const MeshKitPage: React.FC = () => {
 
   // Messaging (Receive)
   const [receiveCid, setReceiveCid] = useState("");
-  const [receivedMessage, setReceivedMessage] = useState<any>(null);
+  const [receivedMessage, setReceivedMessage] = useState<Record<string, unknown> | null>(null);
   const [receiveLoading, setReceiveLoading] = useState(false);
 
   // Revoke CID
@@ -143,7 +143,7 @@ const MeshKitPage: React.FC = () => {
     if (!retrieveCid) return displayToast("Please enter a valid CID");
     setRetrieveLoading(true);
     try {
-      const data = await retrieveJSON(retrieveCid);
+      const data = await retrieveJSON<Record<string, unknown>>(retrieveCid);
       setRetrievedJson(data);
       displayToast("JSON retrieved successfully");
     } catch (error) {

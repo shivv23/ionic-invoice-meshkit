@@ -34,7 +34,7 @@ const Home: React.FC = () => {
   }>({ open: false, event: undefined });
   const [selectedFile, updateSelectedFile] = useState("default");
   const [billType, updateBillType] = useState(1);
-  const [device] = useState("default");
+  const [device] = useState<"default">("default");
   const history = useHistory();
 
   const store = new Local();
@@ -43,7 +43,7 @@ const Home: React.FC = () => {
     setShowMenu(false);
   };
 
-  const activateFooter = (footer) => {
+  const activateFooter = (footer: number) => {
     AppGeneral.activateFooterButton(footer);
   };
 
