@@ -22,6 +22,24 @@ export interface AppMetrics {
   messagesSent: number;
 }
 
+export interface FileData {
+  created: string;
+  modified: string;
+  content: string;
+  name: string;
+  billType: number;
+  backedUp?: boolean;
+  cid?: string;
+  lastBackupAt?: string;
+}
+
+export interface FileListItem {
+  modified: string;
+  backedUp?: boolean;
+  cid?: string;
+  lastBackupAt?: string;
+}
+
 export class File {
   created: string;
   modified: string;
@@ -71,23 +89,26 @@ export class Local {
     });
   };
 
-  _getFile = async (name: string) => {
+  _getFile = async (name: string): Promise<FileData> => {
     const rawData = await Preferences.get({ key: name });
-    return JSON.parse(rawData.value);
+    if (!rawData.value) {
+      throw new Error(`File "${name}" not found in storage`);
+    }
+    return JSON.parse(rawData.value) as FileData;
   };
 
-  _getAllFiles = async () => {
-    let arr = {};
+  _getAllFiles = async (): Promise<Record<string, FileListItem>> => {
+    const arr: Record<string, FileListItem> = {};
     const { keys } = await Preferences.keys();
     for (let i = 0; i < keys.length; i++) {
-      let fname = keys[i];
+      const fname = keys[i];
       if (fname === "_MeshKit_BackupHistory" || fname === "_MeshKit_ActivityLogs" || fname === "_MeshKit_Metrics") continue;
       const data = await this._getFile(fname);
       arr[fname] = {
-        modified: (data as any).modified,
-        backedUp: (data as any).backedUp,
-        cid: (data as any).cid,
-        lastBackupAt: (data as any).lastBackupAt,
+        modified: data.modified,
+        backedUp: data.backedUp,
+        cid: data.cid,
+        lastBackupAt: data.lastBackupAt,
       };
     }
     return arr;
