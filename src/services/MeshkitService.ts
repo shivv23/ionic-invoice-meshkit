@@ -1,4 +1,5 @@
 import { Meshkit, MeshkitRecord } from "@meshkit/ionic";
+import { PROVIDER_NAME } from "../constants";
 
 let meshkitInstance: Meshkit | null = null;
 
@@ -13,7 +14,7 @@ async function getMeshkit(): Promise<Meshkit> {
   }
 
   meshkitInstance = await Meshkit.init({
-    provider: "pinata",
+    provider: PROVIDER_NAME,
     providerToken: jwt,
   });
 
