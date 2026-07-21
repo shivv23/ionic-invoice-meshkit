@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import "./Files.css";
 import * as AppGeneral from "../socialcalc/index.js";
 import { DATA } from "../../app-data.js";
-import { File as LocalFile, Local, BackupRecord } from "../Storage/LocalStorage";
+import { File as LocalFile, Local, FileData, FileListItem, BackupRecord } from "../Storage/LocalStorage";
 import {
   IonIcon,
   IonModal,
@@ -26,18 +26,20 @@ import {
 import { fileTrayFull, ellipsisVertical, cloudUploadOutline, cloudDownloadOutline, shareSocialOutline, trash, folderOpenOutline, timeOutline } from "ionicons/icons";
 import { backupInvoiceToIPFS, restoreInvoiceFromIPFS } from "../../services/MeshkitService";
 
-const Files: React.FC<{
+interface FilesProps {
   store: Local;
   file: string;
-  updateSelectedFile: Function;
-  updateBillType: Function;
-}> = (props) => {
+  updateSelectedFile: (file: string) => void;
+  updateBillType: (billType: number) => void;
+}
+
+const Files: React.FC<FilesProps> = (props) => {
   const [modal, setModal] = useState<JSX.Element | null>(null);
   const [listFiles, setListFiles] = useState(false);
   const [showAlertDelete, setShowAlertDelete] = useState(false);
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   
-  const [fileList, setFileList] = useState<{ [key: string]: any }>({});
+  const [fileList, setFileList] = useState<Record<string, FileListItem>>({});
   
   const [actionSheetOpen, setActionSheetOpen] = useState(false);
   const [selectedActionFile, setSelectedActionFile] = useState<string | null>(null);
@@ -71,7 +73,7 @@ const Files: React.FC<{
   };
 
   const editFile = (key: string) => {
-    props.store._getFile(key).then((data: any) => {
+    props.store._getFile(key).then((data: FileData) => {
       AppGeneral.viewFile(key, decodeURIComponent(data.content));
       props.updateSelectedFile(key);
       props.updateBillType(data.billType);
@@ -85,7 +87,7 @@ const Files: React.FC<{
   };
 
   const loadDefault = () => {
-    const msc = DATA["home"][AppGeneral.getDeviceType()]["msc"];
+    const msc = DATA["home"][AppGeneral.getDeviceType() as keyof typeof DATA["home"]]["msc"];
     AppGeneral.viewFile("default", JSON.stringify(msc));
     props.updateSelectedFile("default");
   };
@@ -98,7 +100,7 @@ const Files: React.FC<{
   const handleBackup = async (key: string) => {
     setIsLoading(true);
     try {
-      const data: any = await props.store._getFile(key);
+      const data: FileData = await props.store._getFile(key);
       const record = await backupInvoiceToIPFS({
         name: key,
         created: data.created,
@@ -185,16 +187,16 @@ const Files: React.FC<{
       }
     ];
 
-    if (isBackedUp) {
+    if (isBackedUp && fileData.cid) {
       buttons.push({
         text: 'Restore (Overwrite Local)',
         icon: cloudDownloadOutline,
-        handler: () => handleRestore(selectedActionFile, fileData.cid)
+        handler: () => handleRestore(selectedActionFile, fileData.cid!)
       });
       buttons.push({
         text: 'Share',
         icon: shareSocialOutline,
-        handler: () => handleShare(fileData.cid)
+        handler: () => handleShare(fileData.cid!)
       });
     }
 
