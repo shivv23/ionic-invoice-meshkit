@@ -41,6 +41,15 @@ import {
   revokeCID,
 } from "../services/MeshkitService";
 import { Local } from "../components/Storage/LocalStorage";
+import {
+  IPFS_GATEWAY_URL,
+  ConnectionStatus,
+  MetricKey,
+  CID_DISPLAY_LENGTH,
+  TOAST_DURATION_LONG,
+  TOAST_POSITION,
+  ROUTES,
+} from "../constants";
 
 const MeshKitPage: React.FC = () => {
   const store = new Local();
@@ -103,7 +112,7 @@ const MeshKitPage: React.FC = () => {
   };
 
   const openGateway = (cid: string) => {
-    window.open(`https://gateway.pinata.cloud/ipfs/${cid}`, "_blank");
+    window.open(`${IPFS_GATEWAY_URL}${cid}`, "_blank");
   };
 
   const handleTestConnection = async () => {
@@ -112,12 +121,12 @@ const MeshKitPage: React.FC = () => {
     try {
       const isConnected = await testConnection();
       if (isConnected) {
-        setConnStatus("Connected");
+        setConnStatus(ConnectionStatus.CONNECTED);
       } else {
-        setConnStatus("Failed");
+        setConnStatus(ConnectionStatus.FAILED);
       }
     } catch (error) {
-      setConnStatus("Failed");
+      setConnStatus(ConnectionStatus.FAILED);
       displayToast(error instanceof Error ? error.message : "Network Error");
     } finally {
       setConnLoading(false);
@@ -162,7 +171,7 @@ const MeshKitPage: React.FC = () => {
       const record = await uploadFile(file);
       setUploadedCid(record.cid);
       setUploadedFileDetails({ name: file.name, size: file.size });
-      await store._incrementMetric('filesUploaded');
+      await store._incrementMetric(MetricKey.FILES_UPLOADED);
       displayToast("File uploaded successfully");
     } catch (error) {
       displayToast(error instanceof Error ? error.message : "Upload Failed");
@@ -180,7 +189,7 @@ const MeshKitPage: React.FC = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `downloaded-${downloadCid.substring(0, 8)}`;
+      a.download = `downloaded-${downloadCid.substring(0, CID_DISPLAY_LENGTH)}`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -199,7 +208,7 @@ const MeshKitPage: React.FC = () => {
     try {
       const record = await sendMessage(recipientId, JSON.parse(messagePayload));
       setMessageCid(record.cid);
-      await store._incrementMetric('messagesSent');
+      await store._incrementMetric(MetricKey.MESSAGES_SENT);
       displayToast("Message sent successfully");
     } catch (error) {
       displayToast(error instanceof Error ? error.message : "Failed to send message");
@@ -229,13 +238,13 @@ const MeshKitPage: React.FC = () => {
     try {
       const success = await revokeCID(revokeCidInput);
       if (success) {
-        setRevokeStatus("Success");
+        setRevokeStatus(ConnectionStatus.SUCCESS);
         displayToast("Content revoked");
       } else {
-        setRevokeStatus("Failed");
+        setRevokeStatus(ConnectionStatus.FAILED);
       }
     } catch (error) {
-      setRevokeStatus("Failed");
+      setRevokeStatus(ConnectionStatus.FAILED);
       displayToast(error instanceof Error ? error.message : "Failed to revoke");
     } finally {
       setRevokeLoading(false);
@@ -258,7 +267,7 @@ const MeshKitPage: React.FC = () => {
       <IonHeader>
         <IonToolbar color="primary">
           <IonButtons slot="start">
-            <IonBackButton defaultHref="/home" />
+            <IonBackButton defaultHref={ROUTES.HOME} />
           </IonButtons>
           <IonTitle>MeshKit SDK Operations</IonTitle>
         </IonToolbar>
@@ -285,7 +294,7 @@ const MeshKitPage: React.FC = () => {
                   </IonButton>
                   {connStatus && (
                     <div className="ion-margin-top ion-text-center">
-                      <IonBadge color={connStatus === 'Connected' ? 'success' : 'danger'} style={{ fontSize: '1em', padding: '8px' }}>
+                      <IonBadge color={connStatus === ConnectionStatus.CONNECTED ? 'success' : 'danger'} style={{ fontSize: '1em', padding: '8px' }}>
                         {connStatus}
                       </IonBadge>
                     </div>
@@ -315,8 +324,8 @@ const MeshKitPage: React.FC = () => {
                   </IonButton>
                   {revokeStatus && (
                     <div className="ion-margin-top ion-text-center">
-                      <IonBadge color={revokeStatus === 'Success' ? 'success' : 'danger'} style={{ fontSize: '1em', padding: '8px' }}>
-                        {revokeStatus === 'Success' ? 'Content Unpinned' : 'Revoke Failed'}
+                      <IonBadge color={revokeStatus === ConnectionStatus.SUCCESS ? 'success' : 'danger'} style={{ fontSize: '1em', padding: '8px' }}>
+                        {revokeStatus === ConnectionStatus.SUCCESS ? 'Content Unpinned' : 'Revoke Failed'}
                       </IonBadge>
                     </div>
                   )}
@@ -529,8 +538,8 @@ const MeshKitPage: React.FC = () => {
         isOpen={showToast}
         onDidDismiss={() => setShowToast(false)}
         message={toastMessage}
-        duration={3000}
-        position="bottom"
+        duration={TOAST_DURATION_LONG}
+        position={TOAST_POSITION}
       />
     </IonPage>
   );

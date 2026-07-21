@@ -23,16 +23,17 @@ import Menu from "../components/Menu/Menu";
 import NewFile from "../components/NewFile/NewFile";
 import Dashboard from "../components/Dashboard/Dashboard";
 import { useHistory } from "react-router";
+import { DEFAULT_FILE_NAME, ViewMode } from "../constants";
 
 const Home: React.FC = () => {
-  const [view, setView] = useState<'dashboard' | 'editor'>('dashboard');
+  const [view, setView] = useState<ViewMode>(ViewMode.DASHBOARD);
 
   const [showMenu, setShowMenu] = useState(false);
   const [showPopover, setShowPopover] = useState<{
     open: boolean;
     event: Event | undefined;
   }>({ open: false, event: undefined });
-  const [selectedFile, updateSelectedFile] = useState("default");
+  const [selectedFile, updateSelectedFile] = useState(DEFAULT_FILE_NAME);
   const [billType, updateBillType] = useState(1);
   const [device] = useState("default");
   const history = useHistory();
@@ -80,15 +81,15 @@ const Home: React.FC = () => {
       <IonHeader>
         <IonToolbar color="primary">
           <IonButtons slot="start">
-            {view === 'editor' && (
-              <IonButton onClick={() => setView('dashboard')}>
+            {view === ViewMode.EDITOR && (
+              <IonButton onClick={() => setView(ViewMode.DASHBOARD)}>
                 <IonIcon icon={arrowBack} />
               </IonButton>
             )}
           </IonButtons>
           <IonTitle>{APP_NAME}</IonTitle>
           <IonButtons slot="end">
-            {view === 'editor' && (
+            {view === ViewMode.EDITOR && (
               <>
                 <IonIcon
                   icon={settings}
@@ -123,7 +124,7 @@ const Home: React.FC = () => {
       </IonHeader>
       <IonContent fullscreen>
         
-        {view === 'dashboard' ? (
+        {view === ViewMode.DASHBOARD ? (
           <Dashboard 
             store={store} 
             currentBillType={billType}
@@ -135,7 +136,7 @@ const Home: React.FC = () => {
           />
         ) : null}
 
-        <div style={{ display: view === 'editor' ? 'flex' : 'none', flexDirection: 'column', height: '100%' }}>
+          <div style={{ display: view === ViewMode.EDITOR ? 'flex' : 'none', flexDirection: 'column', height: '100%' }}>
           <IonToolbar color="secondary">
             <IonTitle className="ion-text-center">
               Editing : {selectedFile}
@@ -149,7 +150,7 @@ const Home: React.FC = () => {
           </div>
         </div>
 
-        {view === 'editor' && (
+        {view === ViewMode.EDITOR && (
           <IonFab vertical="bottom" horizontal="end" slot="fixed">
             <IonFabButton type="button" onClick={() => setShowMenu(true)}>
               <IonIcon icon={menu} />
