@@ -8,7 +8,7 @@ import {
   documentTextOutline, cloudUploadOutline, cloudDownloadOutline, shareSocialOutline, trashOutline,
   addCircleOutline, serverOutline, hardwareChipOutline, openOutline, timeOutline, statsChartOutline, searchOutline, documentOutline
 } from "ionicons/icons";
-import { Local, File as LocalFile, BackupRecord, ActivityLog, AppMetrics } from "../Storage/LocalStorage";
+import { Local, File as LocalFile, FileData, FileListItem, BackupRecord, ActivityLog, AppMetrics } from "../Storage/LocalStorage";
 import { backupInvoiceToIPFS, restoreInvoiceFromIPFS, testConnection } from "../../services/MeshkitService";
 import { BackupSuccessModal } from "../Modals/BackupSuccessModal";
 import { RestoreSuccessModal } from "../Modals/RestoreSuccessModal";
@@ -23,7 +23,7 @@ interface DashboardProps {
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillType }) => {
-  const [fileList, setFileList] = useState<{ [key: string]: any }>({});
+  const [fileList, setFileList] = useState<Record<string, FileListItem>>({});
   const [backupHistory, setBackupHistory] = useState<BackupRecord[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [metrics, setMetrics] = useState<AppMetrics>({ invoicesCreated: 0, invoicesBackedUp: 0, successfulRestores: 0, filesUploaded: 0, messagesSent: 0 });
@@ -88,7 +88,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   };
 
   const handleOpen = (key: string) => {
-    store._getFile(key).then((data: any) => {
+    store._getFile(key).then((data: FileData) => {
       AppGeneral.viewFile(key, decodeURIComponent(data.content));
       onOpenFile(key, data.billType);
     });
@@ -97,7 +97,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   const handleBackup = async (key: string) => {
     setIsLoading(true);
     try {
-      const data: any = await store._getFile(key);
+      const data: FileData = await store._getFile(key);
       const record = await backupInvoiceToIPFS({
         name: key,
         created: data.created,
@@ -203,7 +203,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
       displayToast("Filename already exists");
       return;
     }
-    const content = encodeURIComponent(JSON.stringify(DATA["home"][AppGeneral.getDeviceType()]["msc"]));
+    const content = encodeURIComponent(JSON.stringify(DATA["home"][AppGeneral.getDeviceType() as keyof typeof DATA["home"]]["msc"]));
     const file = new LocalFile(new Date().toString(), new Date().toString(), content, filename, currentBillType);
     await store._saveFile(file);
     await store._incrementMetric('invoicesCreated');
@@ -305,7 +305,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
                             </IonBadge>
                             {fileList[key].cid && (
                               <span style={{ marginLeft: '10px', fontSize: '0.85em', color: 'var(--ion-color-medium)' }}>
-                                CID: {fileList[key].cid.substring(0, 8)}...
+                                CID: {fileList[key].cid?.substring(0, 8)}...
                               </span>
                             )}
                           </div>
@@ -316,13 +316,13 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
                             <IonButton size="small" fill="outline" onClick={() => handleBackup(key)}>
                               <IonIcon icon={cloudUploadOutline} slot="start" /> Backup
                             </IonButton>
-                            {fileList[key].backedUp && (
-                              <IonButton size="small" fill="outline" color="secondary" onClick={() => handleRestore(fileList[key].cid, key)}>
+                            {fileList[key].backedUp && fileList[key].cid && (
+                              <IonButton size="small" fill="outline" color="secondary" onClick={() => handleRestore(fileList[key].cid!, key)}>
                                 <IonIcon icon={cloudDownloadOutline} slot="start" /> Restore
                               </IonButton>
                             )}
-                            {fileList[key].backedUp && (
-                              <IonButton size="small" fill="outline" color="tertiary" onClick={() => handleShare(fileList[key].cid)}>
+                            {fileList[key].backedUp && fileList[key].cid && (
+                              <IonButton size="small" fill="outline" color="tertiary" onClick={() => handleShare(fileList[key].cid!)}>
                                 <IonIcon icon={shareSocialOutline} slot="start" /> Share
                               </IonButton>
                             )}
