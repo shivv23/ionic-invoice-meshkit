@@ -57,7 +57,7 @@ export async function retrieveJSON<T>(cid: string): Promise<T> {
   return await meshkit.retrieve<T>(cid);
 }
 
-export async function uploadFile(file: File): Promise<MeshkitRecord<any>> {
+export async function uploadFile(file: Blob): Promise<MeshkitRecord<Blob>> {
   const meshkit = await getMeshkit();
   return await meshkit.upload(file);
 }
@@ -67,12 +67,12 @@ export async function downloadFile(cid: string): Promise<Blob> {
   return await meshkit.download(cid);
 }
 
-export async function sendMessage(recipientId: string, payload: any): Promise<MeshkitRecord<any>> {
+export async function sendMessage(recipientId: string, payload: Record<string, unknown>): Promise<MeshkitRecord<Record<string, unknown>>> {
   const meshkit = await getMeshkit();
   return await meshkit.send(recipientId, payload);
 }
 
-export async function receiveMessage(cid: string): Promise<any> {
+export async function receiveMessage(cid: string): Promise<Record<string, unknown>> {
   const meshkit = await getMeshkit();
   return await meshkit.receive(cid);
 }
