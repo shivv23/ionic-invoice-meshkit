@@ -9,6 +9,15 @@ import { saveOutline, save, mail, print, cloudUploadOutline, cloudDownloadOutlin
 import { APP_NAME } from "../../app-data.js";
 import { backupInvoiceToIPFS, restoreInvoiceFromIPFS } from "../../services/MeshkitService";
 import { BackupSuccessModal } from "../Modals/BackupSuccessModal";
+import {
+  DEFAULT_FILE_NAME,
+  MAX_FILENAME_LENGTH,
+  EMAIL_RECIPIENT,
+  EMAIL_BODY_DEFAULT,
+  EMAIL_ATTACHMENT_NAME,
+  TOAST_DURATION_SHORT,
+  TOAST_POSITION,
+} from "../../constants";
 
 const Menu: React.FC<{
   showM: boolean;
@@ -37,13 +46,13 @@ const Menu: React.FC<{
   /* Utility functions */
   const _validateName = async (filename) => {
     filename = filename.trim();
-    if (filename === "default" || filename === "Untitled") {
+    if (filename === DEFAULT_FILE_NAME || filename === "Untitled") {
       setToastMessage("Cannot update default file!");
       return false;
     } else if (filename === "" || !filename) {
       setToastMessage("Filename cannot be empty");
       return false;
-    } else if (filename.length > 30) {
+    } else if (filename.length > MAX_FILENAME_LENGTH) {
       setToastMessage("Filename too long");
       return false;
     } else if (/^[a-zA-Z0-9- ]*$/.test(filename) === false) {
@@ -77,7 +86,7 @@ const Menu: React.FC<{
     }
   };
   const doSave = () => {
-    if (props.file === "default") {
+    if (props.file === DEFAULT_FILE_NAME) {
       setShowAlert1(true);
       return;
     }
@@ -114,7 +123,7 @@ const Menu: React.FC<{
     }
   };
   const doBackupToIPFS = async () => {
-    if (props.file === "default") {
+    if (props.file === DEFAULT_FILE_NAME) {
       setShowAlertBackupMissingFile(true);
       return;
     }
@@ -191,11 +200,11 @@ const Menu: React.FC<{
       const content = AppGeneral.getCurrentHTMLContent();
       const base64 = btoa(content);
       EmailComposer.open({
-        to: ["jackdwell08@gmail.com"],
+        to: [EMAIL_RECIPIENT],
         cc: [],
         bcc: [],
-        body: "PFA",
-        attachments: [{ type: "base64", path: base64, name: "Invoice.html" }],
+        body: EMAIL_BODY_DEFAULT,
+        attachments: [{ type: "base64", path: base64, name: EMAIL_ATTACHMENT_NAME }],
         subject: `${APP_NAME} attached`,
         isHtml: true,
       });
@@ -357,9 +366,9 @@ const Menu: React.FC<{
           setShowToast1(false);
           setShowAlert3(true);
         }}
-        position="bottom"
+        position={TOAST_POSITION}
         message={toastMessage}
-        duration={500}
+        duration={TOAST_DURATION_SHORT}
       />
     </React.Fragment>
   );
