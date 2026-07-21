@@ -1,4 +1,12 @@
 import { Preferences } from "@capacitor/preferences";
+import {
+  STORAGE_KEY_BACKUP_HISTORY,
+  STORAGE_KEY_ACTIVITY_LOGS,
+  STORAGE_KEY_METRICS,
+  ActivityType,
+  DEFAULT_METRICS,
+  MAX_ACTIVITY_LOGS,
+} from "../../constants";
 
 export interface BackupRecord {
   cid: string;
@@ -8,19 +16,13 @@ export interface BackupRecord {
 
 export interface ActivityLog {
   id: string;
-  type: 'CREATE' | 'BACKUP' | 'DELETE' | 'RESTORE' | 'SHARE';
+  type: ActivityType;
   description: string;
   timestamp: string;
   cid?: string;
 }
 
-export interface AppMetrics {
-  invoicesCreated: number;
-  invoicesBackedUp: number;
-  successfulRestores: number;
-  filesUploaded: number;
-  messagesSent: number;
-}
+export type AppMetrics = typeof DEFAULT_METRICS;
 
 export class File {
   created: string;
@@ -81,7 +83,7 @@ export class Local {
     const { keys } = await Preferences.keys();
     for (let i = 0; i < keys.length; i++) {
       let fname = keys[i];
-      if (fname === "_MeshKit_BackupHistory" || fname === "_MeshKit_ActivityLogs" || fname === "_MeshKit_Metrics") continue;
+      if (fname === STORAGE_KEY_BACKUP_HISTORY || fname === STORAGE_KEY_ACTIVITY_LOGS || fname === STORAGE_KEY_METRICS) continue;
       const data = await this._getFile(fname);
       arr[fname] = {
         modified: (data as any).modified,
@@ -107,7 +109,7 @@ export class Local {
   };
 
   _getBackupHistory = async (): Promise<BackupRecord[]> => {
-    const rawData = await Preferences.get({ key: "_MeshKit_BackupHistory" });
+    const rawData = await Preferences.get({ key: STORAGE_KEY_BACKUP_HISTORY });
     if (rawData.value) {
       return JSON.parse(rawData.value);
     }
@@ -118,25 +120,25 @@ export class Local {
     const history = await this._getBackupHistory();
     history.push(record);
     await Preferences.set({
-      key: "_MeshKit_BackupHistory",
+      key: STORAGE_KEY_BACKUP_HISTORY,
       value: JSON.stringify(history)
     });
   };
 
   _getMetrics = async (): Promise<AppMetrics> => {
-    const raw = await Preferences.get({ key: "_MeshKit_Metrics" });
+    const raw = await Preferences.get({ key: STORAGE_KEY_METRICS });
     if (raw.value) return JSON.parse(raw.value);
-    return { invoicesCreated: 0, invoicesBackedUp: 0, successfulRestores: 0, filesUploaded: 0, messagesSent: 0 };
+    return { ...DEFAULT_METRICS };
   };
 
   _incrementMetric = async (metric: keyof AppMetrics) => {
     const m = await this._getMetrics();
     m[metric]++;
-    await Preferences.set({ key: "_MeshKit_Metrics", value: JSON.stringify(m) });
+    await Preferences.set({ key: STORAGE_KEY_METRICS, value: JSON.stringify(m) });
   };
 
   _getActivityLogs = async (): Promise<ActivityLog[]> => {
-    const raw = await Preferences.get({ key: "_MeshKit_ActivityLogs" });
+    const raw = await Preferences.get({ key: STORAGE_KEY_ACTIVITY_LOGS });
     if (raw.value) return JSON.parse(raw.value);
     return [];
   };
@@ -148,8 +150,7 @@ export class Local {
       id: Math.random().toString(36).substring(2, 9),
       timestamp: new Date().toISOString()
     });
-    // Keep only last 50 activities to avoid bloat
-    if (logs.length > 50) logs.shift();
-    await Preferences.set({ key: "_MeshKit_ActivityLogs", value: JSON.stringify(logs) });
+    if (logs.length > MAX_ACTIVITY_LOGS) logs.shift();
+    await Preferences.set({ key: STORAGE_KEY_ACTIVITY_LOGS, value: JSON.stringify(logs) });
   };
 }
