@@ -15,6 +15,22 @@ import { RestoreSuccessModal } from "../Modals/RestoreSuccessModal";
 import * as AppGeneral from "../socialcalc/index.js";
 import { useHistory } from "react-router";
 import { DATA } from "../../app-data.js";
+import {
+  IPFS_GATEWAY_URL,
+  DEFAULT_FILE_NAME,
+  RESTORED_INVOICE_DEFAULT,
+  ConnectionStatus,
+  ActivityType,
+  MetricKey,
+  DEFAULT_METRICS,
+  CID_DISPLAY_LENGTH,
+  MAX_ACTIVITY_DISPLAY,
+  REPORT_FILENAME,
+  REPORT_HEADER,
+  TOAST_DURATION_LONG,
+  TOAST_POSITION,
+  ROUTES,
+} from "../../constants.js";
 
 interface DashboardProps {
   store: Local;
@@ -26,13 +42,13 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   const [fileList, setFileList] = useState<{ [key: string]: any }>({});
   const [backupHistory, setBackupHistory] = useState<BackupRecord[]>([]);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
-  const [metrics, setMetrics] = useState<AppMetrics>({ invoicesCreated: 0, invoicesBackedUp: 0, successfulRestores: 0, filesUploaded: 0, messagesSent: 0 });
+  const [metrics, setMetrics] = useState<AppMetrics>(DEFAULT_METRICS);
   const [isLoading, setIsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [showToast, setShowToast] = useState(false);
   
   // MeshKit Status
-  const [connStatus, setConnStatus] = useState<string>("Pending");
+  const [connStatus, setConnStatus] = useState<string>(ConnectionStatus.PENDING);
   
   // Modals / Alerts
   const [showAlertDelete, setShowAlertDelete] = useState(false);
@@ -66,9 +82,9 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   const checkConnection = async () => {
     try {
       const isOnline = await testConnection();
-      setConnStatus(isOnline ? "Online" : "Offline");
+      setConnStatus(isOnline ? ConnectionStatus.ONLINE : ConnectionStatus.OFFLINE);
     } catch {
-      setConnStatus("Offline");
+      setConnStatus(ConnectionStatus.OFFLINE);
     }
   };
 
@@ -118,8 +134,8 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
       );
       await store._saveFile(file);
       await store._addBackupHistory({ cid: record.cid, timestamp: new Date().toISOString(), name: key });
-      await store._incrementMetric('invoicesBackedUp');
-      await store._logActivity({ type: 'BACKUP', description: `Backed up ${key} to IPFS`, cid: record.cid });
+      await store._incrementMetric(MetricKey.INVOICES_BACKED_UP);
+      await store._logActivity({ type: ActivityType.BACKUP, description: `Backed up ${key} to IPFS`, cid: record.cid });
       loadData();
       setBackupSuccessCid(record.cid);
     } catch (error) {
@@ -134,12 +150,12 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
     setIsLoading(true);
     try {
       const backup = await restoreInvoiceFromIPFS(cid);
-      let filename = overwriteKey || backup.name || "restored_invoice";
+      let filename = overwriteKey || backup.name || RESTORED_INVOICE_DEFAULT;
       
       if (!overwriteKey) {
         let counter = 1;
         while (await store._checkKey(filename)) {
-          filename = `${backup.name || "restored_invoice"}_${counter}`;
+          filename = `${backup.name || RESTORED_INVOICE_DEFAULT}_${counter}`;
           counter++;
         }
       }
@@ -156,8 +172,8 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
       );
       
       await store._saveFile(file);
-      await store._incrementMetric('successfulRestores');
-      await store._logActivity({ type: 'RESTORE', description: `Restored ${filename} from IPFS`, cid });
+      await store._incrementMetric(MetricKey.SUCCESSFUL_RESTORES);
+      await store._logActivity({ type: ActivityType.RESTORE, description: `Restored ${filename} from IPFS`, cid });
       loadData();
       handleOpen(filename);
       setRestoreSuccessFile(filename);
@@ -170,8 +186,8 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
 
   const handleShare = async (cid: string) => {
     try {
-      await navigator.clipboard.writeText(`CID: ${cid}\nGateway: https://gateway.pinata.cloud/ipfs/${cid}`);
-      await store._logActivity({ type: 'SHARE', description: `Shared IPFS CID`, cid });
+      await navigator.clipboard.writeText(`CID: ${cid}\nGateway: ${IPFS_GATEWAY_URL}${cid}`);
+      await store._logActivity({ type: ActivityType.SHARE, description: `Shared IPFS CID`, cid });
       loadData();
       displayToast("CID & Gateway Link copied to clipboard!");
     } catch (err) {
@@ -187,7 +203,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   const confirmDelete = async () => {
     if (fileToDelete) {
       await store._deleteFile(fileToDelete);
-      await store._logActivity({ type: 'DELETE', description: `Deleted invoice ${fileToDelete}` });
+      await store._logActivity({ type: ActivityType.DELETE, description: `Deleted invoice ${fileToDelete}` });
       loadData();
       setFileToDelete(null);
       displayToast("Invoice deleted");
@@ -195,7 +211,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   };
 
   const handleNewFile = async (filename: string) => {
-    if (!filename || filename.trim() === "" || filename === "default") {
+    if (!filename || filename.trim() === "" || filename === DEFAULT_FILE_NAME) {
       displayToast("Invalid filename");
       return;
     }
@@ -206,8 +222,8 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
     const content = encodeURIComponent(JSON.stringify(DATA["home"][AppGeneral.getDeviceType()]["msc"]));
     const file = new LocalFile(new Date().toString(), new Date().toString(), content, filename, currentBillType);
     await store._saveFile(file);
-    await store._incrementMetric('invoicesCreated');
-    await store._logActivity({ type: 'CREATE', description: `Created new invoice ${filename}` });
+    await store._incrementMetric(MetricKey.INVOICES_CREATED);
+    await store._logActivity({ type: ActivityType.CREATE, description: `Created new invoice ${filename}` });
     loadData();
     handleOpen(filename);
   };
@@ -215,7 +231,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   const handleExportReport = async () => {
     const hist = await store._getBackupHistory();
     let report = "========================================\n";
-    report += "   MESHKIT + IPFS DECENTRALIZED REPORT  \n";
+    report += `   ${REPORT_HEADER}  \n`;
     report += "========================================\n\n";
     hist.forEach(h => {
       report += `Invoice Name    : ${h.name}\n`;
@@ -223,21 +239,21 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
       report += `Timestamp       : ${new Date(h.timestamp).toLocaleString()}\n`;
       report += `Provider        : Pinata IPFS\n`;
       report += `Recovery Status : Verified & Available\n`;
-      report += `Gateway Link    : https://gateway.pinata.cloud/ipfs/${h.cid}\n`;
+      report += `Gateway Link    : ${IPFS_GATEWAY_URL}${h.cid}\n`;
       report += `----------------------------------------\n`;
     });
     const blob = new Blob([report], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "Decentralized_Storage_Report.txt";
+    a.download = REPORT_FILENAME;
     a.click();
     displayToast("Report exported successfully");
   };
 
   const handleExploreCID = () => {
     if (!exploreCid) return displayToast("Enter a valid CID");
-    window.open(`https://gateway.pinata.cloud/ipfs/${exploreCid}`, "_blank");
+    window.open(`${IPFS_GATEWAY_URL}${exploreCid}`, "_blank");
   };
 
   const uniqueCIDs = new Set(backupHistory.map(h => h.cid)).size;
@@ -305,7 +321,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
                             </IonBadge>
                             {fileList[key].cid && (
                               <span style={{ marginLeft: '10px', fontSize: '0.85em', color: 'var(--ion-color-medium)' }}>
-                                CID: {fileList[key].cid.substring(0, 8)}...
+                                CID: {fileList[key].cid.substring(0, CID_DISPLAY_LENGTH)}...
                               </span>
                             )}
                           </div>
@@ -345,13 +361,13 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
                   <p className="ion-padding ion-text-center" style={{ color: 'var(--ion-color-medium)' }}>No activities recorded.</p>
                 ) : (
                   <IonList lines="full">
-                    {activityLogs.slice(0, 15).map((log, idx) => {
+                    {activityLogs.slice(0, MAX_ACTIVITY_DISPLAY).map((log, idx) => {
                       let icon = documentOutline;
                       let color = "primary";
-                      if (log.type === 'BACKUP') { icon = cloudUploadOutline; color = "success"; }
-                      if (log.type === 'RESTORE') { icon = cloudDownloadOutline; color = "secondary"; }
-                      if (log.type === 'DELETE') { icon = trashOutline; color = "danger"; }
-                      if (log.type === 'SHARE') { icon = shareSocialOutline; color = "tertiary"; }
+                      if (log.type === ActivityType.BACKUP) { icon = cloudUploadOutline; color = "success"; }
+                      if (log.type === ActivityType.RESTORE) { icon = cloudDownloadOutline; color = "secondary"; }
+                      if (log.type === ActivityType.DELETE) { icon = trashOutline; color = "danger"; }
+                      if (log.type === ActivityType.SHARE) { icon = shareSocialOutline; color = "tertiary"; }
 
                       return (
                         <IonItem key={log.id}>
@@ -389,7 +405,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
                 <IonButton expand="block" fill="outline" onClick={() => setShowRestorePrompt(true)}>
                   <IonIcon icon={cloudDownloadOutline} slot="start" /> Restore from CID
                 </IonButton>
-                <IonButton expand="block" fill="outline" color="secondary" onClick={() => history.push("/meshkit")}>
+                <IonButton expand="block" fill="outline" color="secondary" onClick={() => history.push(ROUTES.MESHKIT)}>
                   <IonIcon icon={hardwareChipOutline} slot="start" /> MeshKit SDK Demo
                 </IonButton>
               </IonCardContent>
@@ -424,7 +440,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
                   <IonItem>
                     <IonIcon icon={hardwareChipOutline} slot="start" color="primary" />
                     <IonLabel>Connection</IonLabel>
-                    <IonBadge color={connStatus === 'Online' ? 'success' : connStatus === 'Offline' ? 'danger' : 'warning'} slot="end">
+                    <IonBadge color={connStatus === ConnectionStatus.ONLINE ? 'success' : connStatus === ConnectionStatus.OFFLINE ? 'danger' : 'warning'} slot="end">
                       {connStatus}
                     </IonBadge>
                   </IonItem>
@@ -481,8 +497,8 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
         isOpen={showToast}
         onDidDismiss={() => setShowToast(false)}
         message={toastMessage}
-        duration={3000}
-        position="bottom"
+        duration={TOAST_DURATION_LONG}
+        position={TOAST_POSITION}
       />
 
       <BackupSuccessModal 
