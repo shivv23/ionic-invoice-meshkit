@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import * as AppGeneral from "../socialcalc/index.js";
-import { File, Local } from "../Storage/LocalStorage";
+import { File } from "../Storage/LocalStorage";
 import { isPlatform, IonToast } from "@ionic/react";
 import { EmailComposer } from "capacitor-email-composer";
 import { Printer } from "@ionic-native/printer";
@@ -9,15 +9,13 @@ import { saveOutline, save, mail, print, cloudUploadOutline, cloudDownloadOutlin
 import { APP_NAME } from "../../app-data.js";
 import { backupInvoiceToIPFS, restoreInvoiceFromIPFS } from "../../services/MeshkitService";
 import { BackupSuccessModal } from "../Modals/BackupSuccessModal";
+import { useStore } from "../../contexts/StoreContext";
+import { useInvoice } from "../../contexts/InvoiceContext";
 
-const Menu: React.FC<{
-  showM: boolean;
-  setM: Function;
-  file: string;
-  updateSelectedFile: Function;
-  store: Local;
-  bT: number;
-}> = (props) => {
+const Menu: React.FC = () => {
+  const store = useStore();
+  const { selectedFile, setSelectedFile, billType, showMenu, setShowMenu } = useInvoice();
+
   const [showAlert1, setShowAlert1] = useState(false);
   const [showAlert2, setShowAlert2] = useState(false);
   const [showAlert3, setShowAlert3] = useState(false);
@@ -34,8 +32,7 @@ const Menu: React.FC<{
   const [showAlertRestoreSuccess, setShowAlertRestoreSuccess] = useState(false);
   const [showAlertRestoreError, setShowAlertRestoreError] = useState(false);
 
-  /* Utility functions */
-  const _validateName = async (filename) => {
+  const _validateName = async (filename: string) => {
     filename = filename.trim();
     if (filename === "default" || filename === "Untitled") {
       setToastMessage("Cannot update default file!");
@@ -49,22 +46,20 @@ const Menu: React.FC<{
     } else if (/^[a-zA-Z0-9- ]*$/.test(filename) === false) {
       setToastMessage("Special Characters cannot be used");
       return false;
-    } else if (await props.store._checkKey(filename)) {
+    } else if (await store._checkKey(filename)) {
       setToastMessage("Filename already exists");
       return false;
     }
     return true;
   };
-  const getCurrentFileName = () => {
-    return props.file;
-  };
-  const _formatString = (filename) => {
-    /* Remove whitespaces */
+
+  const _formatString = (filename: string) => {
     while (filename.indexOf(" ") !== -1) {
       filename = filename.replace(" ", "");
     }
     return filename;
   };
+
   const doPrint = () => {
     if (isPlatform("hybrid")) {
       const printer = Printer;
@@ -72,29 +67,33 @@ const Menu: React.FC<{
     } else {
       const content = AppGeneral.getCurrentHTMLContent();
       const printWindow = window.open("/printwindow", "Print Invoice");
-      printWindow.document.write(content);
-      printWindow.print();
+      if (printWindow) {
+        printWindow.document.write(content);
+        printWindow.print();
+      }
     }
   };
-  const doSave = () => {
-    if (props.file === "default") {
+
+  const doSave = async () => {
+    if (selectedFile === "default") {
       setShowAlert1(true);
       return;
     }
     const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
-    const data = props.store._getFile(props.file);
+    const data = await store._getFile(selectedFile);
     const file = new File(
-      (data as any).created,
+      data.created,
       new Date().toString(),
       content,
-      props.file,
-      props.bT
+      selectedFile,
+      billType
     );
-    props.store._saveFile(file);
-    props.updateSelectedFile(props.file);
+    await store._saveFile(file);
+    setSelectedFile(selectedFile);
     setShowAlert2(true);
   };
-  const doSaveAs = async (filename) => {
+
+  const doSaveAs = async (filename: string) => {
     if (filename) {
       if (await _validateName(filename)) {
         const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
@@ -103,71 +102,69 @@ const Menu: React.FC<{
           new Date().toString(),
           content,
           filename,
-          props.bT
+          billType
         );
-        props.store._saveFile(file);
-        props.updateSelectedFile(filename);
+        await store._saveFile(file);
+        setSelectedFile(filename);
         setShowAlert4(true);
       } else {
         setShowToast1(true);
       }
     }
   };
+
   const doBackupToIPFS = async () => {
-    if (props.file === "default") {
+    if (selectedFile === "default") {
       setShowAlertBackupMissingFile(true);
       return;
     }
     try {
-      const data = await props.store._getFile(props.file);
+      const data = await store._getFile(selectedFile);
       const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
       const record = await backupInvoiceToIPFS({
-        name: props.file,
-        created: (data as any).created,
+        name: selectedFile,
+        created: data.created,
         modified: new Date().toString(),
-        billType: props.bT,
+        billType: billType,
         content,
       });
       setBackupCid(record.cid);
-      
-      // Update local file metadata
+
       const file = new File(
-        (data as any).created,
-        (data as any).modified, // Keep original modified date
-        (data as any).content,
-        props.file,
-        props.bT,
-        true, // backedUp
+        data.created,
+        data.modified,
+        data.content,
+        selectedFile,
+        billType,
+        true,
         record.cid,
         new Date().toISOString()
       );
-      await props.store._saveFile(file);
-      
-      // Add to backup history
-      await props.store._addBackupHistory({
+      await store._saveFile(file);
+
+      await store._addBackupHistory({
         cid: record.cid,
         timestamp: new Date().toISOString(),
-        name: props.file
+        name: selectedFile
       });
-
     } catch (error) {
       setBackupErrorMessage(error instanceof Error ? error.message : String(error));
       setShowAlertBackupError(true);
     }
   };
-  
-  const doRestoreFromIPFS = async (cid) => {
+
+  const doRestoreFromIPFS = async (cid: string) => {
     if (!cid) return;
     try {
       const backup = await restoreInvoiceFromIPFS(cid);
       let filename = backup.name;
-      
+
       let counter = 1;
-      while (await props.store._checkKey(filename)) {
+      while (await store._checkKey(filename)) {
         filename = `${backup.name}_restored_${counter}`;
         counter++;
       }
-      
+
       const file = new File(
         backup.created || new Date().toString(),
         new Date().toString(),
@@ -175,10 +172,10 @@ const Menu: React.FC<{
         filename,
         backup.billType
       );
-      
-      await props.store._saveFile(file);
+
+      await store._saveFile(file);
       AppGeneral.viewFile(filename, decodeURIComponent(backup.content));
-      props.updateSelectedFile(filename);
+      setSelectedFile(filename);
       setShowAlertRestoreSuccess(true);
     } catch (error) {
       setBackupErrorMessage(error instanceof Error ? error.message : String(error));
@@ -203,13 +200,14 @@ const Menu: React.FC<{
       alert("This Functionality works on Anroid/IOS devices");
     }
   };
+
   return (
     <React.Fragment>
       <IonActionSheet
         animated
         keyboardClose
-        isOpen={props.showM}
-        onDidDismiss={() => props.setM()}
+        isOpen={showMenu}
+        onDidDismiss={() => setShowMenu(false)}
         buttons={[
           {
             text: "Save",
@@ -260,7 +258,7 @@ const Menu: React.FC<{
         isOpen={showAlert1}
         onDidDismiss={() => setShowAlert1(false)}
         header="Alert Message"
-        message={"Cannot update <strong>" + getCurrentFileName() + "</strong> file!"}
+        message={"Cannot update <strong>" + selectedFile + "</strong> file!"}
         buttons={["Ok"]}
       />
       <IonAlert
@@ -268,7 +266,7 @@ const Menu: React.FC<{
         isOpen={showAlert2}
         onDidDismiss={() => setShowAlert2(false)}
         header="Save"
-        message={"File <strong>" + getCurrentFileName() + "</strong> updated successfully"}
+        message={"File <strong>" + selectedFile + "</strong> updated successfully"}
         buttons={["Ok"]}
       />
       <IonAlert
@@ -291,7 +289,7 @@ const Menu: React.FC<{
         isOpen={showAlert4}
         onDidDismiss={() => setShowAlert4(false)}
         header="Save As"
-        message={"File <strong>" + getCurrentFileName() + "</strong> saved successfully"}
+        message={"File <strong>" + selectedFile + "</strong> saved successfully"}
         buttons={["Ok"]}
       />
       <IonAlert
