@@ -40,10 +40,10 @@ import {
   receiveMessage,
   revokeCID,
 } from "../services/MeshkitService";
-import { Local } from "../components/Storage/LocalStorage";
+import { useStore } from "../contexts/StoreContext";
 
 const MeshKitPage: React.FC = () => {
-  const store = new Local();
+  const store = useStore();
 
   const [toastMessage, setToastMessage] = useState("");
   const [showToast, setShowToast] = useState(false);
