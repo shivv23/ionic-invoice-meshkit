@@ -1,32 +1,34 @@
 import React, { useState } from "react";
 import * as AppGeneral from "../socialcalc/index.js";
-import { File, Local } from "../Storage/LocalStorage";
+import { File, Local, FileData } from "../Storage/LocalStorage";
 import { DATA } from "../../app-data.js";
 import { IonAlert, IonIcon } from "@ionic/react";
 import { add } from "ionicons/icons";
 
-const NewFile: React.FC<{
+interface NewFileProps {
   file: string;
-  updateSelectedFile: Function;
+  updateSelectedFile: (file: string) => void;
   store: Local;
   billType: number;
-}> = (props) => {
+}
+
+const NewFile: React.FC<NewFileProps> = (props) => {
   const [showAlertNewFileCreated, setShowAlertNewFileCreated] = useState(false);
-  const newFile = () => {
+  const newFile = async () => {
     if (props.file !== "default") {
       const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
-      const data = props.store._getFile(props.file);
+      const data: FileData = await props.store._getFile(props.file);
       const file = new File(
-        (data as any).created,
+        data.created,
         new Date().toString(),
         content,
         props.file,
         props.billType
       );
-      props.store._saveFile(file);
+      await props.store._saveFile(file);
       props.updateSelectedFile(props.file);
     }
-    const msc = DATA["home"][AppGeneral.getDeviceType()]["msc"];
+    const msc = DATA["home"][AppGeneral.getDeviceType() as keyof typeof DATA["home"]]["msc"];
     AppGeneral.viewFile("default", JSON.stringify(msc));
     props.updateSelectedFile("default");
     setShowAlertNewFileCreated(true);
