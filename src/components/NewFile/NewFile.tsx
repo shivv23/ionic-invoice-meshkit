@@ -4,6 +4,7 @@ import { File, Local } from "../Storage/LocalStorage";
 import { DATA } from "../../app-data.js";
 import { IonAlert, IonIcon } from "@ionic/react";
 import { add } from "ionicons/icons";
+import { DEFAULT_FILE_NAME } from "../../constants";
 
 const NewFile: React.FC<{
   file: string;
@@ -13,7 +14,7 @@ const NewFile: React.FC<{
 }> = (props) => {
   const [showAlertNewFileCreated, setShowAlertNewFileCreated] = useState(false);
   const newFile = () => {
-    if (props.file !== "default") {
+    if (props.file !== DEFAULT_FILE_NAME) {
       const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
       const data = props.store._getFile(props.file);
       const file = new File(
@@ -27,8 +28,8 @@ const NewFile: React.FC<{
       props.updateSelectedFile(props.file);
     }
     const msc = DATA["home"][AppGeneral.getDeviceType()]["msc"];
-    AppGeneral.viewFile("default", JSON.stringify(msc));
-    props.updateSelectedFile("default");
+    AppGeneral.viewFile(DEFAULT_FILE_NAME, JSON.stringify(msc));
+    props.updateSelectedFile(DEFAULT_FILE_NAME);
     setShowAlertNewFileCreated(true);
   };
 
