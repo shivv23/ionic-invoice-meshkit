@@ -3,6 +3,7 @@ import { IonReactRouter } from "@ionic/react-router";
 import { Route, Redirect } from "react-router-dom";
 import Home from "./pages/Home";
 import MeshKitPage from "./pages/MeshKit";
+import { ROUTES } from "./constants";
 
 /* Core CSS required for Ionic components to work properly */
 import "@ionic/react/css/core.css";
@@ -29,14 +30,14 @@ const App: React.FC = () => (
   <IonApp>
     <IonReactRouter>
       <IonRouterOutlet>
-        <Route exact path="/home">
+        <Route exact path={ROUTES.HOME}>
           <Home />
         </Route>
-        <Route exact path="/meshkit">
+        <Route exact path={ROUTES.MESHKIT}>
           <MeshKitPage />
         </Route>
-        <Route exact path="/">
-          <Redirect to="/home" />
+        <Route exact path={ROUTES.ROOT}>
+          <Redirect to={ROUTES.HOME} />
         </Route>
       </IonRouterOutlet>
     </IonReactRouter>

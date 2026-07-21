@@ -1,6 +1,7 @@
 import React from 'react';
 import { IonModal, IonContent, IonButton, IonIcon, IonText } from '@ionic/react';
 import { checkmarkCircle, copyOutline, openOutline } from 'ionicons/icons';
+import { IPFS_GATEWAY_URL } from '../../constants';
 
 interface Props {
   isOpen: boolean;
@@ -16,7 +17,7 @@ export const BackupSuccessModal: React.FC<Props> = ({ isOpen, onClose, cid }) =>
   };
 
   const openGateway = () => {
-    window.open(`https://gateway.pinata.cloud/ipfs/${cid}`, "_blank");
+    window.open(`${IPFS_GATEWAY_URL}${cid}`, "_blank");
   };
 
   return (
