@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import * as AppGeneral from "../socialcalc/index.js";
-import { File, Local } from "../Storage/LocalStorage";
+import { File, Local, FileData } from "../Storage/LocalStorage";
 import { isPlatform, IonToast } from "@ionic/react";
 import { EmailComposer } from "capacitor-email-composer";
 import { Printer } from "@ionic-native/printer";
@@ -10,14 +10,16 @@ import { APP_NAME } from "../../app-data.js";
 import { backupInvoiceToIPFS, restoreInvoiceFromIPFS } from "../../services/MeshkitService";
 import { BackupSuccessModal } from "../Modals/BackupSuccessModal";
 
-const Menu: React.FC<{
+interface MenuProps {
   showM: boolean;
-  setM: Function;
+  setM: () => void;
   file: string;
-  updateSelectedFile: Function;
+  updateSelectedFile: (file: string) => void;
   store: Local;
   bT: number;
-}> = (props) => {
+}
+
+const Menu: React.FC<MenuProps> = (props) => {
   const [showAlert1, setShowAlert1] = useState(false);
   const [showAlert2, setShowAlert2] = useState(false);
   const [showAlert3, setShowAlert3] = useState(false);
@@ -35,7 +37,7 @@ const Menu: React.FC<{
   const [showAlertRestoreError, setShowAlertRestoreError] = useState(false);
 
   /* Utility functions */
-  const _validateName = async (filename) => {
+  const _validateName = async (filename: string) => {
     filename = filename.trim();
     if (filename === "default" || filename === "Untitled") {
       setToastMessage("Cannot update default file!");
@@ -58,7 +60,7 @@ const Menu: React.FC<{
   const getCurrentFileName = () => {
     return props.file;
   };
-  const _formatString = (filename) => {
+  const _formatString = (filename: string) => {
     /* Remove whitespaces */
     while (filename.indexOf(" ") !== -1) {
       filename = filename.replace(" ", "");
@@ -72,29 +74,31 @@ const Menu: React.FC<{
     } else {
       const content = AppGeneral.getCurrentHTMLContent();
       const printWindow = window.open("/printwindow", "Print Invoice");
-      printWindow.document.write(content);
-      printWindow.print();
+      if (printWindow) {
+        printWindow.document.write(content);
+        printWindow.print();
+      }
     }
   };
-  const doSave = () => {
+  const doSave = async () => {
     if (props.file === "default") {
       setShowAlert1(true);
       return;
     }
     const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
-    const data = props.store._getFile(props.file);
+    const data = await props.store._getFile(props.file);
     const file = new File(
-      (data as any).created,
+      data.created,
       new Date().toString(),
       content,
       props.file,
       props.bT
     );
-    props.store._saveFile(file);
+    await props.store._saveFile(file);
     props.updateSelectedFile(props.file);
     setShowAlert2(true);
   };
-  const doSaveAs = async (filename) => {
+  const doSaveAs = async (filename: string) => {
     if (filename) {
       if (await _validateName(filename)) {
         const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
@@ -123,7 +127,7 @@ const Menu: React.FC<{
       const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
       const record = await backupInvoiceToIPFS({
         name: props.file,
-        created: (data as any).created,
+        created: data.created,
         modified: new Date().toString(),
         billType: props.bT,
         content,
@@ -132,9 +136,9 @@ const Menu: React.FC<{
       
       // Update local file metadata
       const file = new File(
-        (data as any).created,
-        (data as any).modified, // Keep original modified date
-        (data as any).content,
+        data.created,
+        data.modified, // Keep original modified date
+        data.content,
         props.file,
         props.bT,
         true, // backedUp
@@ -156,7 +160,7 @@ const Menu: React.FC<{
     }
   };
   
-  const doRestoreFromIPFS = async (cid) => {
+  const doRestoreFromIPFS = async (cid: string) => {
     if (!cid) return;
     try {
       const backup = await restoreInvoiceFromIPFS(cid);
