@@ -73,7 +73,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
   };
 
   useEffect(() => {
-    loadData();
+    loadData().catch(err => console.error("Failed to load data:", err));
     checkConnection();
   }, []);
 
@@ -87,11 +87,14 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
     return new Date(date).toLocaleString();
   };
 
-  const handleOpen = (key: string) => {
-    store._getFile(key).then((data: any) => {
+  const handleOpen = async (key: string) => {
+    try {
+      const data: any = await store._getFile(key);
       AppGeneral.viewFile(key, decodeURIComponent(data.content));
       onOpenFile(key, data.billType);
-    });
+    } catch (err) {
+      displayToast("Failed to open file");
+    }
   };
 
   const handleBackup = async (key: string) => {
@@ -120,7 +123,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
       await store._addBackupHistory({ cid: record.cid, timestamp: new Date().toISOString(), name: key });
       await store._incrementMetric('invoicesBackedUp');
       await store._logActivity({ type: 'BACKUP', description: `Backed up ${key} to IPFS`, cid: record.cid });
-      loadData();
+      await loadData();
       setBackupSuccessCid(record.cid);
     } catch (error) {
       displayToast(error instanceof Error ? error.message : "Backup failed");
@@ -158,7 +161,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
       await store._saveFile(file);
       await store._incrementMetric('successfulRestores');
       await store._logActivity({ type: 'RESTORE', description: `Restored ${filename} from IPFS`, cid });
-      loadData();
+      await loadData();
       handleOpen(filename);
       setRestoreSuccessFile(filename);
     } catch (error) {
@@ -172,7 +175,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
     try {
       await navigator.clipboard.writeText(`CID: ${cid}\nGateway: https://gateway.pinata.cloud/ipfs/${cid}`);
       await store._logActivity({ type: 'SHARE', description: `Shared IPFS CID`, cid });
-      loadData();
+      await loadData();
       displayToast("CID & Gateway Link copied to clipboard!");
     } catch (err) {
       displayToast("Failed to copy link");
@@ -188,7 +191,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
     if (fileToDelete) {
       await store._deleteFile(fileToDelete);
       await store._logActivity({ type: 'DELETE', description: `Deleted invoice ${fileToDelete}` });
-      loadData();
+      await loadData();
       setFileToDelete(null);
       displayToast("Invoice deleted");
     }
@@ -208,7 +211,7 @@ const Dashboard: React.FC<DashboardProps> = ({ store, onOpenFile, currentBillTyp
     await store._saveFile(file);
     await store._incrementMetric('invoicesCreated');
     await store._logActivity({ type: 'CREATE', description: `Created new invoice ${filename}` });
-    loadData();
+    await loadData();
     handleOpen(filename);
   };
 
