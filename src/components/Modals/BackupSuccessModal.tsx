@@ -12,7 +12,9 @@ export const BackupSuccessModal: React.FC<Props> = ({ isOpen, onClose, cid }) =>
   const copyToClipboard = async () => {
     try {
       await navigator.clipboard.writeText(cid);
-    } catch (err) {}
+    } catch (err) {
+      console.warn("Clipboard write failed:", err);
+    }
   };
 
   const openGateway = () => {
