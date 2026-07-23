@@ -65,10 +65,14 @@ const Menu: React.FC<{
     }
     return filename;
   };
-  const doPrint = () => {
+  const doPrint = async () => {
     if (isPlatform("hybrid")) {
       const printer = Printer;
-      printer.print(AppGeneral.getCurrentHTMLContent());
+      try {
+        await printer.print(AppGeneral.getCurrentHTMLContent());
+      } catch (err) {
+        console.error("Print failed:", err);
+      }
     } else {
       const content = AppGeneral.getCurrentHTMLContent();
       const printWindow = window.open("/printwindow", "Print Invoice");
@@ -76,23 +80,27 @@ const Menu: React.FC<{
       printWindow.print();
     }
   };
-  const doSave = () => {
+  const doSave = async () => {
     if (props.file === "default") {
       setShowAlert1(true);
       return;
     }
-    const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
-    const data = props.store._getFile(props.file);
-    const file = new File(
-      (data as any).created,
-      new Date().toString(),
-      content,
-      props.file,
-      props.bT
-    );
-    props.store._saveFile(file);
-    props.updateSelectedFile(props.file);
-    setShowAlert2(true);
+    try {
+      const content = encodeURIComponent(AppGeneral.getSpreadsheetContent());
+      const data: any = await props.store._getFile(props.file);
+      const file = new File(
+        data.created,
+        new Date().toString(),
+        content,
+        props.file,
+        props.bT
+      );
+      await props.store._saveFile(file);
+      props.updateSelectedFile(props.file);
+      setShowAlert2(true);
+    } catch (err) {
+      console.error("Save failed:", err);
+    }
   };
   const doSaveAs = async (filename) => {
     if (filename) {
@@ -105,9 +113,13 @@ const Menu: React.FC<{
           filename,
           props.bT
         );
-        props.store._saveFile(file);
-        props.updateSelectedFile(filename);
-        setShowAlert4(true);
+        try {
+          await props.store._saveFile(file);
+          props.updateSelectedFile(filename);
+          setShowAlert4(true);
+        } catch (err) {
+          console.error("Save As failed:", err);
+        }
       } else {
         setShowToast1(true);
       }
@@ -186,19 +198,23 @@ const Menu: React.FC<{
     }
   };
 
-  const sendEmail = () => {
+  const sendEmail = async () => {
     if (isPlatform("hybrid")) {
       const content = AppGeneral.getCurrentHTMLContent();
       const base64 = btoa(content);
-      EmailComposer.open({
-        to: ["jackdwell08@gmail.com"],
-        cc: [],
-        bcc: [],
-        body: "PFA",
-        attachments: [{ type: "base64", path: base64, name: "Invoice.html" }],
-        subject: `${APP_NAME} attached`,
-        isHtml: true,
-      });
+      try {
+        await EmailComposer.open({
+          to: ["jackdwell08@gmail.com"],
+          cc: [],
+          bcc: [],
+          body: "PFA",
+          attachments: [{ type: "base64", path: base64, name: "Invoice.html" }],
+          subject: `${APP_NAME} attached`,
+          isHtml: true,
+        });
+      } catch (err) {
+        console.error("Email send failed:", err);
+      }
     } else {
       alert("This Functionality works on Anroid/IOS devices");
     }
