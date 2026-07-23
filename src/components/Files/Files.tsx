@@ -70,13 +70,16 @@ const Files: React.FC<{
     setShowToast(true);
   };
 
-  const editFile = (key: string) => {
-    props.store._getFile(key).then((data: any) => {
+  const editFile = async (key: string) => {
+    try {
+      const data: any = await props.store._getFile(key);
       AppGeneral.viewFile(key, decodeURIComponent(data.content));
       props.updateSelectedFile(key);
       props.updateBillType(data.billType);
       setListFiles(false);
-    });
+    } catch (err) {
+      displayToast("Failed to open file");
+    }
   };
 
   const deleteFile = (key: string) => {
@@ -124,7 +127,7 @@ const Files: React.FC<{
         name: key
       });
       displayToast("Backup successful!");
-      loadFiles();
+      await loadFiles();
     } catch (error) {
       displayToast(error instanceof Error ? error.message : "Backup failed");
     } finally {
@@ -148,7 +151,7 @@ const Files: React.FC<{
       );
       await props.store._saveFile(file);
       displayToast(`Restored IPFS version of ${key}`);
-      loadFiles();
+      await loadFiles();
       editFile(key); // Automatically open the restored version
     } catch (error) {
       displayToast("Restore failed: " + (error instanceof Error ? error.message : String(error)));
@@ -321,12 +324,16 @@ const Files: React.FC<{
           { text: "No", role: "cancel" },
           {
             text: "Yes",
-            handler: () => {
+            handler: async () => {
               if (currentKey) {
-                props.store._deleteFile(currentKey);
-                loadDefault();
-                setCurrentKey(null);
-                loadFiles(); // Refresh list after delete
+                try {
+                  await props.store._deleteFile(currentKey);
+                  loadDefault();
+                  setCurrentKey(null);
+                  await loadFiles();
+                } catch (err) {
+                  displayToast("Failed to delete file");
+                }
               }
             },
           },
